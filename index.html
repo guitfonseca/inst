@@ -41,6 +41,11 @@
   .node:focus-visible { outline: 2px solid var(--laranja); outline-offset: 2px; }
   .node .t { display: block; font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--cafe); }
   .node .s { display: block; font-size: 12px; color: var(--cinza); margin-top: 4px; }
+  .node .p { display: inline-block; margin-top: 6px; font-size: 11.5px; font-weight: 600; color: var(--terra); background: var(--areia); border-radius: 999px; padding: 2px 9px; }
+  .top { display: flex; align-items: center; justify-content: center; }
+  .top .dash { width: 34px; border-top: 1.5px dashed var(--linha); }
+  .node.staff { width: 150px; border-top-color: var(--linha); border-style: dashed; border-top-style: solid; background: #FFFDF9; }
+  .staffcap { font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--cinza); display: block; margin-bottom: 2px; }
   .node .more { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%;
                 background: #fff; border: 1px solid var(--linha); font-size: 13px; line-height: 17px; color: var(--marrom); }
   li:not(.closed) > .node .more { background: var(--marrom); color: #fff; border-color: var(--marrom); }
@@ -89,14 +94,30 @@ const NAME = {
   "Neurologista": "Neurologista", "Fisiatra": "Fisiatra", "Ortopedista": "Ortopedista", "Psiquiatra": "Psiquiatra", "Clínico geral": "Clínico(a) geral"
 };
 const money = v => "R$ " + Math.round(v).toLocaleString("pt-BR");
+const LVNAME = { Jr: "Júnior", Pl: "Pleno", Sr: "Sênior", I: "I (Júnior)", II: "II (Pleno)", III: "III (Sênior)" };
 function prep(n, path) {
   n.name = NAME[n.t] || n.t; n.path = path;
   if (n.t === "Pediatra (2)") n.q = 2;
+  if (!n.kids.length && n.sal && n.sal.length === 3 && LVNAME[n.sal[0].n]) {
+    // cargo com três níveis: cada nível vira uma caixa abaixo do cargo
+    n.leveled = true;
+    n.kids = n.sal.filter(x => x.q > 0).map(x => ({
+      t: n.t + " " + LVNAME[x.n], name: n.name + " " + LVNAME[x.n], q: x.q, lvl: n.lvl, sal: [{ n: "", q: x.q, v: x.v }],
+      desc: n.desc, kids: [], path: path.concat(n.name), ppl: x.q, isLevel: true }));
+    n.ppl = n.q; return n;
+  }
   let ppl = n.pj ? 0 : n.q;
   n.kids.forEach(k => { prep(k, path.concat(n.name)); ppl += k.ppl; });
   n.ppl = ppl; return n;
 }
+// assessoria da Presidência sai da linha dos VPs; Jovem Aprendiz vai para a Diretoria de Pessoas
+const STAFF = DATA.kids.filter(k => k.lvl === "Presidência");
+DATA.kids = DATA.kids.filter(k => k.lvl !== "Presidência");
+const APR = DATA.kids.find(k => k.t === "Programa Jovem Aprendiz");
+DATA.kids = DATA.kids.filter(k => k !== APR);
+(function put(n) { if (n.t === "Coordenador(a) de desenvolvimento e carreira") { n.kids.push(APR); return true; } return n.kids.some(put); })(DATA);
 prep(DATA, []);
+STAFF.forEach(st => prep(st, ["Presidente"]));
 function salLine(n) {
   if (!n.sal || !n.sal.length) return n.pj ? "Prestadores de serviço" : "";
   const vs = n.sal.map(x => x.v);
@@ -112,7 +133,7 @@ function show(n, btn) {
   if (n.sal && n.sal.length) {
     rows = n.sal.map(x => `<tr><td>${x.n ? (x.n === "≈ mensal" ? "Custo mensal estimado" : "Nível " + x.n) : "Salário mensal"}${x.q && n.sal.length > 1 ? ` <span style="color:#7A6A5D">(${x.q})</span>` : ""}</td><td>${money(x.v)}</td></tr>`).join("");
   }
-  const team = n.kids.length ? `<tr><td>Pessoas na equipe abaixo</td><td style="color:#3B2A20">${n.ppl - (n.pj ? 0 : n.q)}</td></tr>` : "";
+  const team = n.kids.length && !n.leveled ? `<tr><td>Pessoas na equipe abaixo</td><td style="color:#3B2A20">${n.ppl - (n.pj ? 0 : n.q) + (n === DATA ? STAFF.length : 0)}</td></tr>` : "";
   document.getElementById("panel").innerHTML = `
     <div class="k">${n.area || (n.path.length ? n.path[n.path.length - 1] : "Apraespi")}</div>
     <h2>${n.name}</h2><span class="lv" style="border-left:4px solid ${lv[1]}">${lv[0]}</span>
@@ -127,9 +148,21 @@ function render(n, depth) {
   const btn = document.createElement("button");
   btn.className = "node" + (n.pj ? " pj" : "");
   btn.style.setProperty("--c", lv[1]);
-  btn.innerHTML = `<span class="t">${n.name}</span><span class="s">${salLine(n)}</span>` + (n.kids.length ? `<span class="more" aria-hidden="true">${"+"}</span>` : "");
+  const below = n.ppl - (n.pj ? 0 : n.q) + (depth === 0 ? STAFF.length : 0);
+  const badge = n.leveled ? `<span class="p">${n.sal[0].n === "Jr" ? "Júnior · Pleno · Sênior" : "Níveis I · II · III"}</span>`
+    : `<span class="p">${below} ${below === 1 ? "pessoa" : "pessoas"} abaixo</span>`;
+  btn.innerHTML = `<span class="t">${n.name}</span><span class="s">${salLine(n)}</span>` +
+    (n.kids.length ? badge + `<span class="more" aria-hidden="true">+</span>` : "");
   if (n.kids.length) btn.setAttribute("aria-expanded", "false");
-  li.appendChild(btn);
+  if (depth === 0 && STAFF.length) {
+    const top = document.createElement("div"); top.className = "top";
+    const mk = st => { const b = document.createElement("button"); b.className = "node staff";
+      b.innerHTML = `<span class="staffcap">Assessoria</span><span class="t">${st.name}</span><span class="s">${salLine(st)}</span>`;
+      b.addEventListener("click", () => { if (!moved) { show(st, b); focusOn(b); } }); return b; };
+    const d1 = document.createElement("span"), d2 = document.createElement("span"); d1.className = d2.className = "dash";
+    top.append(mk(STAFF[0]), d1, btn, d2, mk(STAFF[1] || STAFF[0]));
+    li.appendChild(top);
+  } else li.appendChild(btn);
   if (n.kids.length) {
     const ul = document.createElement("ul");
     n.kids.forEach(k => ul.appendChild(render(k, depth + 1)));
@@ -141,7 +174,6 @@ function render(n, depth) {
     show(n, btn);
     if (n.kids.length) {
       const opening = li.classList.contains("closed");
-      if (opening) [...li.parentElement.children].forEach(sib => { if (sib !== li && sib.querySelector(":scope > ul")) closeAll(sib); });
       toggle(li, opening);
       if (opening) setTimeout(() => focusOn(li.querySelector(":scope > ul")), 30);
       else setTimeout(() => focusOn(btn), 30);
@@ -157,13 +189,13 @@ function focusOn(el) {
 }
 function toggle(li, open) {
   li.classList.toggle("closed", !open);
-  const b = li.querySelector(":scope > .node"); b.setAttribute("aria-expanded", open);
+  const b = li.querySelector(":scope > .node") || li.querySelector(":scope > .top > .node:not(.staff)"); b.setAttribute("aria-expanded", open);
   const m = b.querySelector(".more"); if (m) m.textContent = open ? "−" : "+";
 }
 const oc = document.getElementById("oc");
 const rootLi = render(DATA, 0);
 oc.appendChild(rootLi);
-show(DATA, rootLi.querySelector(".node"));
+show(DATA, rootLi.querySelector(".node:not(.staff)"));
 requestAnimationFrame(() => { const cv = document.getElementById("canvas"); cv.scrollLeft = (cv.scrollWidth - cv.clientWidth) / 2; });
 document.getElementById("all").onclick = () => oc.querySelectorAll("li").forEach(li => li.querySelector(":scope > ul") && toggle(li, true));
 document.getElementById("none").onclick = () => { oc.querySelectorAll("li").forEach(li => li.querySelector(":scope > ul") && toggle(li, false)); toggle(rootLi, true); const cv = document.getElementById("canvas"); cv.scrollTo({ left: (cv.scrollWidth - cv.clientWidth) / 2, top: 0 }); };
