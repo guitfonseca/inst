@@ -44,6 +44,9 @@
   .sel { box-shadow: 0 0 0 2px var(--laranja) !important; }
   .node .t { display: block; font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--cafe); }
   .node .s { display: block; font-size: 12px; color: var(--cinza); margin-top: 4px; }
+  .who { display: block; font-size: 12px; color: var(--terra); font-weight: 600; margin-top: 3px; }
+  aside .ppl { columns: 2; column-gap: 12px; font-size: 13px; margin: 6px 0 12px; padding: 0; list-style: none; }
+  aside .ppl li { padding: 2px 0; break-inside: avoid; }
   .node .p { display: inline-block; margin-top: 6px; font-size: 11.5px; font-weight: 600; color: var(--terra); background: var(--areia); border-radius: 999px; padding: 2px 9px; }
   .node .more { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 1px solid var(--linha); font-size: 13px; line-height: 17px; color: var(--marrom); }
   li:not(.closed) > .node .more, li:not(.closed) > .top > .node .more { background: var(--marrom); color: #fff; border-color: var(--marrom); }
@@ -61,6 +64,8 @@
   .group .gh .s { display: block; font-size: 11.5px; color: var(--cinza); margin-top: 2px; }
   .lvb { display: flex; justify-content: space-between; align-items: center; width: 100%; border: 1px solid var(--areia); background: var(--bege); border-radius: 6px; padding: 5px 8px; margin-top: 4px; font: inherit; font-size: 12px; color: var(--cafe); cursor: pointer; }
   .lvb:hover { border-color: var(--ocre); }
+  .pjlist { border-style: dashed; border-top-style: solid; width: 210px; }
+  .pjlist .lvb b { font-size: 11.5px; }
   .lvb b { color: var(--terra); font-weight: 600; }
   .lvb span { color: var(--cinza); }
   aside { width: 320px; flex: none; background: #fff; border-left: 1px solid var(--linha); padding: 22px; overflow: auto; }
@@ -173,6 +178,21 @@ function prep(n, path) {
   n.ppl = ppl; return n;
 }
 prep(DATA, []); STAFF.forEach(st => prep(st, ["Presidente"]));
+// ---------- nomes fictícios (o Presidente é o Guilherme)
+const FN = ["Ana","Beatriz","Camila","Daniela","Eduarda","Fernanda","Gabriela","Helena","Isabela","Juliana","Larissa","Mariana","Natália","Olívia","Patrícia","Renata","Sofia","Tatiane","Vanessa","Yasmin","Aline","Bruna","Carolina","Débora","Elisa","Flávia","Giovana","Heloísa","Ingrid","Jéssica","Karina","Letícia","Luana","Marta","Nathália","Paula","Raquel","Sandra","Taís","Vitória",
+            "André","Bruno","Carlos","Diego","Eduardo","Felipe","Gustavo","Henrique","Igor","João","Lucas","Marcelo","Nicolas","Otávio","Paulo","Rafael","Samuel","Thiago","Vinícius","Wagner","Alexandre","Caio","Daniel","Fábio","Gabriel","Hugo","Leonardo","Mateus","Pedro","Ricardo","Rodrigo","Sérgio","Tomás","Victor","Antônio","Benedito","Davi","Enzo","Fernando","Murilo"];
+const SN = ["Almeida","Andrade","Araújo","Barbosa","Barros","Batista","Borges","Cardoso","Carvalho","Castro","Costa","Cruz","Dias","Duarte","Farias","Ferreira","Freitas","Gomes","Lima","Lopes","Machado","Martins","Medeiros","Mendes","Monteiro","Moraes","Moreira","Nascimento","Nogueira","Nunes","Oliveira","Pereira","Pinto","Ramos","Reis","Ribeiro","Rocha","Rodrigues","Santana","Santos","Silva","Soares","Souza","Teixeira","Vieira","Xavier","Azevedo","Campos","Correia","Fonseca","Guimarães","Leal","Macedo","Pacheco","Prado","Queiroz","Sales","Siqueira","Tavares","Viana"];
+let seed = 20261130;
+const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const used = new Set(["Guilherme"]);
+function newName() { for (;;) { const n = FN[Math.floor(rnd() * FN.length)] + " " + SN[Math.floor(rnd() * SN.length)]; if (!used.has(n)) { used.add(n); return n; } } }
+function names(k) { return Array.from({ length: k }, newName); }
+(function assign(n) {
+  if (n.leveled) n.sal.forEach(x => x.people = names(x.q));
+  else n.people = n === DATA ? ["Guilherme"] : names(n.q);
+  n.kids.forEach(assign);
+})(DATA);
+STAFF.forEach(st => st.people = names(st.q));
 function salLine(n) {
   if (!n.sal || !n.sal.length) return n.pj ? "Prestadores de serviço" : "";
   const vs = n.sal.map(x => x.v), lo = Math.min(...vs), hi = Math.max(...vs);
@@ -192,14 +212,35 @@ function show(n, el, lvl) {
   document.getElementById("panel").innerHTML = `
     <div class="k">${n.area || (n.path.length ? n.path[n.path.length - 1] : "Apraespi")}</div>
     <h2>${n.name}${lvl ? " " + LVNAME[lvl.n] : ""}</h2><span class="lv" style="border-left:4px solid ${lv[1]}">${lv[0]}</span>
-    <table>${rows}</table>${n.desc ? `<p>${n.desc}</p>` : ""}
+    <table>${rows}</table>${peopleHTML(n, lvl)}${n.desc ? `<p>${n.desc}</p>` : ""}
     ${n.path.length ? `<div class="path">Responde a: ${n.path.slice().reverse().join(" › ")}</div>` : ""}
     <div class="legend">${[...new Map(Object.values(LV).map(v => [v[0], v])).values()].map(v => `<span style="--c:${v[1]}">${v[0]}</span>`).join("")}</div>`;
+}
+function peopleHTML(n, lvl) {
+  let p = lvl ? lvl.people : (n.leveled ? n.sal.flatMap(x => x.people.map(nm => nm + " · " + x.n)) : n.people);
+  if (!p || !p.length) return "";
+  if (p.length === 1) return `<div class="k" style="margin-top:4px">Ocupado por</div><div style="font-size:16px;font-weight:600;color:#B5532A;margin:2px 0 12px">${p[0]}</div>`;
+  return `<div class="k" style="margin-top:4px">Pessoas neste cargo (${p.length})</div><ul class="ppl">${p.map(x => `<li>${x}</li>`).join("")}</ul>`;
 }
 let moved = false;
 function render(n, depth) {
   const li = document.createElement("li");
   const lv = LV[n.lvl] || ["", "#999"];
+  if (n.t === "Corpo clínico PJ") {
+    // médicos em lista, um embaixo do outro
+    const g = document.createElement("div"); g.className = "group pjlist"; g.style.setProperty("--c", lv[1]);
+    const h = document.createElement("button"); h.className = "gh";
+    h.innerHTML = `<span class="t">${n.name}</span><span class="s">${n.kids.reduce((s, k) => s + k.q, 0)} médicos · prestadores de serviço</span>`;
+    h.onclick = () => { if (!moved) show(n, g); };
+    g.appendChild(h);
+    n.kids.forEach(k => {
+      const b = document.createElement("button"); b.className = "lvb";
+      b.innerHTML = `<span>${k.name}${k.q > 1 ? " (" + k.q + ")" : ""}</span><b>${money(k.sal[0].v)}/mês</b>`;
+      b.onclick = () => { if (!moved) show(k, b); };
+      g.appendChild(b);
+    });
+    li.appendChild(g); return li;
+  }
   if (n.leveled) {
     const g = document.createElement("div"); g.className = "group"; g.style.setProperty("--c", lv[1]);
     const h = document.createElement("button"); h.className = "gh";
@@ -218,12 +259,13 @@ function render(n, depth) {
   btn.className = "node" + (n.pj ? " pj" : "") + (n.kids.length ? "" : " leaf");
   btn.style.setProperty("--c", lv[1]);
   const below = n.ppl - (n.pj ? 0 : n.q) + (depth === 0 ? STAFF.length : 0);
-  btn.innerHTML = `<span class="t">${n.name}</span><span class="s">${salLine(n)}</span>` +
+  const who = n.people && n.q === 1 ? `<span class="who">${n.people[0]}</span>` : "";
+  btn.innerHTML = `<span class="t">${n.name}</span>${who}<span class="s">${salLine(n)}</span>` +
     (n.kids.length ? `<span class="p">${below} ${below === 1 ? "pessoa" : "pessoas"} abaixo</span><span class="more" aria-hidden="true">+</span>` : "");
   if (depth === 0 && STAFF.length) {
     const top = document.createElement("div"); top.className = "top";
     const mk = st => { const b = document.createElement("button"); b.className = "node staff";
-      b.innerHTML = `<span class="staffcap">Assessoria</span><span class="t">${st.name}</span><span class="s">${salLine(st)}</span>`;
+      b.innerHTML = `<span class="staffcap">Assessoria</span><span class="t">${st.name}</span><span class="who">${st.people[0]}</span><span class="s">${salLine(st)}</span>`;
       b.onclick = () => { if (!moved) show(st, b); }; return b; };
     const d1 = document.createElement("span"), d2 = document.createElement("span"); d1.className = d2.className = "dash";
     top.append(mk(STAFF[0]), d1, btn, d2, mk(STAFF[1] || STAFF[0])); li.appendChild(top);
@@ -271,14 +313,15 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
 
 // ======================================================== SIMULADOR DE VOTAÇÃO
 const VPS = DATA.kids.filter(k => k.lvl === "Vice-presidência");
-const DIRS = VPS.flatMap(vp => vp.kids.map(d => ({ name: d.name, area: d.area })));
-const COUNCIL = [{ id: "p", role: "Presidência", name: "Presidente", w: 3, kind: "pres" }]
-  .concat(VPS.map((v, i) => ({ id: "v" + i, role: "Vice-presidência", name: v.name, w: 2, kind: "vp" })))
-  .concat(DIRS.map((d, i) => ({ id: "d" + i, role: "Diretoria", name: d.name, w: 1, kind: "dir" })))
-  .concat([{ id: "r0", role: "Representante", name: "Representante dos colaboradores", w: 0.5, kind: "rep" },
-           { id: "r1", role: "Representante", name: "Representante das famílias 1", w: 0.25, kind: "rep" },
-           { id: "r2", role: "Representante", name: "Representante das famílias 2", w: 0.25, kind: "rep" }]);
-const HONRA = Array.from({ length: 25 }, (_, i) => ({ id: "h" + i, role: "Conselho de Honra · voto secreto", name: "Membro " + (i + 1), w: 0, kind: "honra" }));
+const DIRS = VPS.flatMap(vp => vp.kids);
+const REPN = names(3), HON = names(25);
+const COUNCIL = [{ id: "p", role: "Presidente", name: "Guilherme", w: 3, kind: "pres" }]
+  .concat(VPS.map((v, i) => ({ id: "v" + i, role: v.name, name: v.people[0], w: 2, kind: "vp" })))
+  .concat(DIRS.map((d, i) => ({ id: "d" + i, role: d.name, name: d.people[0], w: 1, kind: "dir" })))
+  .concat([{ id: "r0", role: "Representante dos colaboradores", name: REPN[0], w: 0.5, kind: "rep" },
+           { id: "r1", role: "Representante das famílias", name: REPN[1], w: 0.25, kind: "rep" },
+           { id: "r2", role: "Representante das famílias", name: REPN[2], w: 0.25, kind: "rep" }]);
+const HONRA = HON.map((nm, i) => ({ id: "h" + i, role: "Conselho de Honra · membro " + (i + 1) + " · voto secreto", name: nm, w: 0, kind: "honra" }));
 const TOT1 = COUNCIL.reduce((s, m) => s + m.w, 0);       // 25
 const MIN1 = Math.ceil(TOT1 * 2 / 3);                    // 17
 const TOT2 = TOT1 + 8, MIN2 = Math.ceil(TOT2 * 0.7);      // 33 / 24
@@ -298,7 +341,7 @@ function honraFichas() { const vot = HONRA.filter(m => S.h[m.id] && S.h[m.id] !=
   return { vot, sim, f: vot ? Math.floor(sim / vot * 8) : 0 }; }
 function result1() {
   const f = sum(S.v1), p = S.v1.p === "SIM", vy = vpsYes(S.v1);
-  const checks = [[p, "Presidente votou SIM"], [vy >= VP1, `Pelo menos ${VP1} dos ${NVP} VPs votaram SIM (${vy})`], [f >= MIN1, `O SIM somou ${MIN1} fichas ou mais (${fx(f)} de ${fx(TOT1)})`]];
+  const checks = [[p, "Presidente (Guilherme) votou SIM"], [vy >= VP1, `Pelo menos ${VP1} dos ${NVP} VPs votaram SIM (${vy})`], [f >= MIN1, `O SIM somou ${MIN1} fichas ou mais (${fx(f)} de ${fx(TOT1)})`]];
   let out;
   if (f < MIN1) out = ["no", "Rejeitada", `O SIM não chegou a ${MIN1} fichas. Não há segunda votação; o tema só volta à pauta depois de 6 meses.`];
   else if (p && vy >= VP1) out = ["ok", "Aprovada", "As três condições foram atendidas."];
@@ -396,7 +439,7 @@ function drawTally(o, vs, withHonra) {
     <div class="big"><div class="yes"><b>${fx(yes)}</b>${label} SIM</div><div class="no"><b>${fx(no)}</b>${label} NÃO</div></div>
     ${isH ? `<div class="muted">Fichas da Honra até agora: <b style="color:#B5532A">${hf.f}</b> de 8</div>` : `<div class="muted">VPs com SIM: <b>${vpsYes(o)}</b> de ${NVP} · mínimo: ${S.round === 1 ? MIN1 : MIN2} fichas</div>`}
     ${hf && !isH ? `<div class="muted">+ ${hf.f} fichas da Honra</div>` : ""}
-    <div class="list">${vs.filter(m => o[m.id]).map(m => `<div class="li"><span>${m.name}</span><span class="tagv ${o[m.id]}">${o[m.id] === "ABS" ? "Abst." : o[m.id]}</span></div>`).join("") || '<p class="muted">Nenhum voto ainda.</p>'}</div>`;
+    <div class="list">${vs.filter(m => o[m.id]).map(m => `<div class="li"><span>${m.name}<br><small style="color:#7A6A5D">${m.kind === "honra" ? "Conselho de Honra" : m.role}</small></span><span class="tagv ${o[m.id]}">${o[m.id] === "ABS" ? "Abst." : o[m.id]}</span></div>`).join("") || '<p class="muted">Nenhum voto ainda.</p>'}</div>`;
 }
 reset();
 </script>
