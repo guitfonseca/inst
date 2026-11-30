@@ -179,17 +179,31 @@ function prep(n, path) {
 }
 prep(DATA, []); STAFF.forEach(st => prep(st, ["Presidente"]));
 // ---------- nomes fictícios (o Presidente é o Guilherme)
-const FN = ["Ana","Beatriz","Camila","Daniela","Eduarda","Fernanda","Gabriela","Helena","Isabela","Juliana","Larissa","Mariana","Natália","Olívia","Patrícia","Renata","Sofia","Tatiane","Vanessa","Yasmin","Aline","Bruna","Carolina","Débora","Elisa","Flávia","Giovana","Heloísa","Ingrid","Jéssica","Karina","Letícia","Luana","Marta","Nathália","Paula","Raquel","Sandra","Taís","Vitória",
-            "André","Bruno","Carlos","Diego","Eduardo","Felipe","Gustavo","Henrique","Igor","João","Lucas","Marcelo","Nicolas","Otávio","Paulo","Rafael","Samuel","Thiago","Vinícius","Wagner","Alexandre","Caio","Daniel","Fábio","Gabriel","Hugo","Leonardo","Mateus","Pedro","Ricardo","Rodrigo","Sérgio","Tomás","Victor","Antônio","Benedito","Davi","Enzo","Fernando","Murilo"];
+const FF = ["Ana","Beatriz","Camila","Daniela","Eduarda","Fernanda","Gabriela","Helena","Isabela","Juliana","Larissa","Mariana","Natália","Olívia","Patrícia","Renata","Sofia","Tatiane","Vanessa","Yasmin","Aline","Bruna","Carolina","Débora","Elisa","Flávia","Giovana","Heloísa","Ingrid","Jéssica","Karina","Letícia","Luana","Marta","Nathália","Paula","Raquel","Sandra","Taís","Vitória","Adriana","Cláudia","Denise","Luciana","Márcia","Priscila","Simone","Silvia","Cristina","Valéria"];
+const FM = ["André","Bruno","Carlos","Diego","Eduardo","Felipe","Gustavo","Henrique","Igor","João","Lucas","Marcelo","Nicolas","Otávio","Paulo","Rafael","Samuel","Thiago","Vinícius","Wagner","Alexandre","Caio","Daniel","Fábio","Gabriel","Hugo","Leonardo","Mateus","Pedro","Ricardo","Rodrigo","Sérgio","Tomás","Victor","Antônio","Davi","Enzo","Fernando","Murilo","Roberto"];
 const SN = ["Almeida","Andrade","Araújo","Barbosa","Barros","Batista","Borges","Cardoso","Carvalho","Castro","Costa","Cruz","Dias","Duarte","Farias","Ferreira","Freitas","Gomes","Lima","Lopes","Machado","Martins","Medeiros","Mendes","Monteiro","Moraes","Moreira","Nascimento","Nogueira","Nunes","Oliveira","Pereira","Pinto","Ramos","Reis","Ribeiro","Rocha","Rodrigues","Santana","Santos","Silva","Soares","Souza","Teixeira","Vieira","Xavier","Azevedo","Campos","Correia","Fonseca","Guimarães","Leal","Macedo","Pacheco","Prado","Queiroz","Sales","Siqueira","Tavares","Viana"];
 let seed = 20261130;
 const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 const used = new Set(["Guilherme"]);
-function newName() { for (;;) { const n = FN[Math.floor(rnd() * FN.length)] + " " + SN[Math.floor(rnd() * SN.length)]; if (!used.has(n)) { used.add(n); return n; } } }
-function names(k) { return Array.from({ length: k }, newName); }
+function newName(g) { const L = g === "F" ? FF : g === "M" ? FM : (rnd() < 0.6 ? FF : FM);
+  for (;;) { const n = L[Math.floor(rnd() * L.length)] + " " + SN[Math.floor(rnd() * SN.length)]; if (!used.has(n)) { used.add(n); return n; } } }
+function names(k, g) { return Array.from({ length: k }, () => newName(g)); }
+// cargos que devem ser ocupados por mulheres
+const FORCE_F = new Set(["Gerente Pedagógico(a)", "Gerente de Gestão Escolar", "Gerente Técnico Médico (médico CLT)", "Coordenador(a) de cuidados clínicos",
+  "Supervisor(a) de enfermagem", "Supervisor(a) de nutrição", "Gerente de TI", "Coordenador(a) de compras"]);
+const DIR_G = ["F", "F", "M", "F", "M", "F", "F", "M", "F", "M", "F"];   // 7 diretoras e 4 diretores
+const VP_G = ["F", "M", "F", "M", "F"];                                    // 3 vice-presidentas
+let di = 0, vi = 0;
 (function assign(n) {
-  if (n.leveled) n.sal.forEach(x => x.people = names(x.q));
-  else n.people = n === DATA ? ["Guilherme"] : names(n.q);
+  if (n === DATA) n.people = ["Guilherme"];
+  else if (n.leveled) n.sal.forEach(x => x.people = names(x.q));
+  else {
+    let g = null;
+    if (FORCE_F.has(n.t)) g = "F";
+    else if (n.lvl === "Diretoria") g = DIR_G[di++ % DIR_G.length];
+    else if (n.lvl === "Vice-presidência") g = VP_G[vi++ % VP_G.length];
+    n.people = names(n.q, g);
+  }
   n.kids.forEach(assign);
 })(DATA);
 STAFF.forEach(st => st.people = names(st.q));
