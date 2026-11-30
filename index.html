@@ -43,6 +43,7 @@
   .node .s { display: block; font-size: 12px; color: var(--cinza); margin-top: 4px; }
   .node .p { display: inline-block; margin-top: 6px; font-size: 11.5px; font-weight: 600; color: var(--terra); background: var(--areia); border-radius: 999px; padding: 2px 9px; }
   .top { display: flex; align-items: center; justify-content: center; }
+  li.closed > .top > .staff, li.closed > .top > .dash { display: none; }
   .top .dash { width: 34px; border-top: 1.5px dashed var(--linha); }
   .node.staff { width: 150px; border-top-color: var(--linha); border-style: dashed; border-top-style: solid; background: #FFFDF9; }
   .staffcap { font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--cinza); display: block; margin-bottom: 2px; }
@@ -179,7 +180,6 @@ function render(n, depth) {
       else setTimeout(() => focusOn(btn), 30);
     } else focusOn(btn);
   });
-  if (depth === 0) toggle(li, true);
   return li;
 }
 function closeAll(li) { li.querySelectorAll("li").forEach(x => x.querySelector(":scope > ul") && toggle(x, false)); toggle(li, false); }
@@ -198,7 +198,7 @@ oc.appendChild(rootLi);
 show(DATA, rootLi.querySelector(".node:not(.staff)"));
 requestAnimationFrame(() => { const cv = document.getElementById("canvas"); cv.scrollLeft = (cv.scrollWidth - cv.clientWidth) / 2; });
 document.getElementById("all").onclick = () => oc.querySelectorAll("li").forEach(li => li.querySelector(":scope > ul") && toggle(li, true));
-document.getElementById("none").onclick = () => { oc.querySelectorAll("li").forEach(li => li.querySelector(":scope > ul") && toggle(li, false)); toggle(rootLi, true); const cv = document.getElementById("canvas"); cv.scrollTo({ left: (cv.scrollWidth - cv.clientWidth) / 2, top: 0 }); };
+document.getElementById("none").onclick = () => { oc.querySelectorAll("li").forEach(li => li.querySelector(":scope > ul") && toggle(li, false)); const cv = document.getElementById("canvas"); cv.scrollTo({ left: (cv.scrollWidth - cv.clientWidth) / 2, top: 0 }); };
 // arrastar para mover
 const cv = document.getElementById("canvas"); let down = null, moved = false;
 cv.addEventListener("mousedown", e => { down = { x: e.clientX, y: e.clientY, l: cv.scrollLeft, t: cv.scrollTop }; moved = false; });
